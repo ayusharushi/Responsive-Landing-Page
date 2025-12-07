@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Navigation — Advanced</title>
+  <style>
+    /* ====== Variables ====== */
+    :root{
+      --bg: #0f1724;
+      --nav-bg: rgba(255,255,255,0.03);
+      --nav-bg-scrolled: rgba(15,23,36,0.98);
+      --accent: #00c8ff;
+      --accent-2: #6ee7b7;
+      --text: #e6eef6;
+      --muted: #9aa6b2;
+      --glass-blur: 8px;
+      --nav-height: 64px;
+    }
+
+    /* ====== Reset & Layout ====== */
+    *{box-sizing: border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{background: linear-gradient(180deg,#071027 0%, #0b1220 100%);color:var(--text);line-height:1.4}
+
+    /* ====== NAV ====== */
+    .nav-wrap{position:fixed;inset:0 0 auto 0;height:var(--nav-height);z-index:2000;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    nav{
+      width:min(1100px,calc(100% - 32px));
+      pointer-events:auto;
+      background:var(--nav-bg);
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      backdrop-filter: blur(var(--glass-blur));
+      border-radius:12px;
+      padding:8px 16px;
+      transition: background 300ms cubic-bezier(.2,.9,.2,1), box-shadow 300ms;
+      display:flex;align-items:center;gap:12px;box-shadow:0 6px 18px rgba(2,6,23,0.45)
+    }
+    nav.scrolled{background:var(--nav-bg-scrolled);box-shadow:0 8px 28px rgba(2,6,23,0.6)}
+
+    /* Logo */
+    .logo{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);text-decoration:none}
+    .logo .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 6px 18px rgba(0,200,255,0.12)}
+
+    /* Links */
+    .nav-links{display:flex;gap:14px;align-items:center;margin-left:auto}
+    .nav-links ul{display:flex;gap:6px;list-style:none;margin:0;padding:0;align-items:center}
+    .nav-links a{display:inline-block;padding:10px 12px;border-radius:8px;color:var(--text);text-decoration:none;font-weight:600;font-size:15px;position:relative;transition:color 160ms,transform 180ms}
+
+    /* sliding highlight (animated) */
+    .nav-links a::after{
+      content:'';position:absolute;left:8px;right:8px;bottom:8px;height:36%;border-radius:6px;opacity:0;transform:translateY(6px) scale(0.98);transition:all 220ms ease;z-index:-1;background:linear-gradient(90deg,rgba(0,200,255,0.09),rgba(110,231,183,0.06));-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)
+    }
+    .nav-links a:hover{color:var(--accent)}
+    .nav-links a:hover::after{opacity:1;transform:translateY(0) scale(1)}
+
+    /* Active underline (moves between links) */
+    .nav-underline{position:absolute;left:0;bottom:6px;height:3px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:transform 260ms cubic-bezier(.2,.8,.2,1),width 260ms,opacity 260ms;pointer-events:none}
+    .nav-links{position:relative;padding-bottom:6px}
+
+    /* Dropdown */
+    .has-sub{position:relative}
+    .sub{position:absolute;top:calc(var(--nav-height) + 8px);left:0;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px;border-radius:10px;min-width:200px;box-shadow:0 10px 30px rgba(2,6,23,0.5);opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity 200ms,transform 200ms}
+    .has-sub:focus-within .sub, .has-sub:hover .sub{opacity:1;transform:translateY(0);pointer-events:auto}
+    .sub a{display:block;padding:8px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px}
+    .sub a:hover{color:var(--text);background:rgba(255,255,255,0.02)}
+
+    /* CTA */
+    .cta{margin-left:12px;padding:8px 12px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#032; font-weight:700;text-decoration:none}
+
+    /* Hamburger (mobile) */
+    .hamburger{display:none;margin-left:8px;border:none;background:transparent;cursor:pointer;padding:8px;border-radius:8px}
+    .hamburger .bar{width:22px;height:2px;background:var(--text);display:block;margin:4px 0;transition:transform 240ms,opacity 240ms}
+
+    /* Responsive */
+    @media (max-width:820px){
+      nav{padding:10px}
+      .nav-links{display:none;position:absolute;left:12px;right:12px;top:calc(var(--nav-height) + 12px);flex-direction:column;background:linear-gradient(180deg, rgba(12,17,28,0.98), rgba(8,12,18,0.98));padding:12px;border-radius:10px}
+      .nav-links.open{display:flex}
+      .hamburger{display:block}
+      .nav-underline{display:none}
+      .logo{font-size:15px}
+    }
+
+    /* Sample page sections */
+    main{padding-top:110px}
+    section{min-height:100vh;padding:60px 20px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:22px;border-radius:12px;max-width:900px}
+
+  </style>
+</head>
+<body>
+
+  <div class="nav-wrap">
+    <nav id="siteNav" aria-label="Primary navigation">
+      <a href="#" class="logo" aria-hidden="false"><span class="dot" aria-hidden="true"></span>MySite</a>
+
+      <button class="hamburger" id="hamburger" aria-expanded="false" aria-controls="navLinks">
+        <span class="bar"></span>
+        <span class="bar"></span>
+        <span class="bar"></span>
+      </button>
+
+      <div class="nav-links" id="navLinks">
+        <ul>
+          <li><a href="#home" data-target="home">Home</a></li>
+          <li><a href="#about" data-target="about">About</a></li>
+          <li class="has-sub">
+            <a href="#services" data-target="services" aria-haspopup="true">Services ▾</a>
+            <div class="sub" role="menu" aria-label="Services submenu">
+              <a href="#design" role="menuitem">Design</a>
+              <a href="#dev" role="menuitem">Development</a>
+              <a href="#consult" role="menuitem">Consulting</a>
+            </div>
+          </li>
+          <li><a href="#portfolio" data-target="portfolio">Portfolio</a></li>
+          <li><a href="#contact" data-target="contact">Contact</a></li>
+        </ul>
+        <div style="margin-left:12px;display:flex;align-items:center">
+          <a class="cta" href="#get">Get Started</a>
+        </div>
+        <!-- animated underline element -->
+        <div class="nav-underline" id="navUnderline" aria-hidden="true"></div>
+      </div>
+    </nav>
+  </div>
+
+  <main>
+    <section id="home"><div class="card"><h1>Home</h1><p>Hero content to demonstrate scrolling and the nav changing style when the page is scrolled.</p></div></section>
+    <section id="about"><div class="card"><h2>About</h2><p>About section.</p></div></section>
+    <section id="services"><div class="card"><h2>Services</h2><p>Services offered.</p></div></section>
+    <section id="portfolio"><div class="card"><h2>Portfolio</h2><p>Projects showcase.</p></div></section>
+    <section id="contact"><div class="card"><h2>Contact</h2><p>Contact form placeholder.</p></div></section>
+  </main>
+
+  <script>
+    // Elements
+    const nav = document.getElementById('siteNav');
+    const navLinksWrap = document.getElementById('navLinks');
+    const links = Array.from(navLinksWrap.querySelectorAll('a[data-target]'));
+    const underline = document.getElementById('navUnderline');
+    const hamburger = document.getElementById('hamburger');
+
+    // Scroll: toggle scrolled class
+    function onScroll(){
+      if(window.scrollY > 40){
+        nav.classList.add('scrolled');
+      } else {
+        nav.classList.remove('scrolled');
+      }
+      // highlight active link based on viewport
+      highlightActiveSection();
+    }
+    window.addEventListener('scroll', onScroll, {passive:true});
+    onScroll();
+
+    // Animated underline logic (desktop only)
+    function moveUnderlineTo(el){
+      if(!el) { underline.style.opacity = 0; return }
+      const rect = el.getBoundingClientRect();
+      const parentRect = navLinksWrap.getBoundingClientRect();
+      const left = rect.left - parentRect.left;
+      underline.style.width = rect.width + 'px';
+      underline.style.transform = `translateX(${left}px)`;
+      underline.style.opacity = 1;
+    }
+
+    // on hover move underline
+    links.forEach(link=>{
+      link.addEventListener('mouseenter', () => moveUnderlineTo(link));
+      link.addEventListener('focus', () => moveUnderlineTo(link));
+    });
+
+    // when mouse leaves nav-links, hide underline or move to active
+    navLinksWrap.addEventListener('mouseleave', () => moveUnderlineTo(activeLink()));
+
+    function activeLink(){
+      return links.find(a => a.classList.contains('active')) || null;
+    }
+
+    // Mobile: toggle menu
+    hamburger.addEventListener('click', ()=>{
+      const open = navLinksWrap.classList.toggle('open');
+      hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    // Smooth scroll and set active class
+    links.forEach(a =>{
+      a.addEventListener('click', (e) =>{
+        e.preventDefault();
+        const targetId = a.getAttribute('data-target');
+        const el = document.getElementById(targetId);
+        if(el){
+          window.scrollTo({top: el.offsetTop - 72, behavior:'smooth'});
+        }
+        // close mobile menu
+        if(navLinksWrap.classList.contains('open')) navLinksWrap.classList.remove('open');
+        // set active state
+        links.forEach(x=>x.classList.remove('active'));
+        a.classList.add('active');
+        moveUnderlineTo(a);
+      });
+    });
+
+    // IntersectionObserver to set active link while scrolling
+    const observer = new IntersectionObserver(entries =>{
+      entries.forEach(entry =>{
+        const id = entry.target.id;
+        const link = links.find(l=> l.getAttribute('data-target') === id);
+        if(entry.isIntersecting){
+          links.forEach(x=>x.classList.remove('active'));
+          if(link) link.classList.add('active');
+          // move underline
+          if(window.innerWidth > 820) moveUnderlineTo(link);
+        }
+      });
+    },{threshold:0.55});
+
+    document.querySelectorAll('main section').forEach(s=>observer.observe(s));
+
+    function highlightActiveSection(){
+      // fallback in case intersection observer misses
+      const fromTop = window.scrollY + 80;
+      let current = null;
+      document.querySelectorAll('main section').forEach(section =>{
+        if(section.offsetTop <= fromTop) current = section;
+      });
+      if(current){
+        const link = links.find(l=>l.getAttribute('data-target') === current.id);
+        links.forEach(x=>x.classList.remove('active'));
+        if(link) link.classList.add('active');
+        if(window.innerWidth > 820) moveUnderlineTo(link);
+      }
+    }
+
+    // make sure underline positions correctly on resize
+    window.addEventListener('resize', ()=>{
+      if(window.innerWidth <= 820){ underline.style.opacity = 0; }
+      else moveUnderlineTo(activeLink());
+    });
+
+    // initialize active state based on URL hash or first section
+    (function init(){
+      const hash = location.hash.replace('#','');
+      const start = links.find(l => l.getAttribute('data-target') === hash) || links[0];
+      start.classList.add('active');
+      if(window.innerWidth > 820) moveUnderlineTo(start);
+    })();
+
+  </script>
+
+</body>
+</html>
